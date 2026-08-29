@@ -1,0 +1,79 @@
+.wrs-panel {
+  position: fixed;
+  right: 12px;
+  top: 80px;
+  width: 320px;
+  max-height: 70vh;
+  overflow: auto;
+  background: #ffffff;
+  border: 1px solid #e2e2e2;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  color: #1a1a1a;
+  z-index: 99999;
+  padding: 12px;
+}
+
+.wrs-header {
+  font-weight: 600;
+  color: #185fa5;
+  margin-bottom: 8px;
+}
+
+.wrs-query {
+  color: #555;
+  margin-bottom: 8px;
+  word-break: break-all;
+  min-height: 18px;
+}
+
+.wrs-btn {
+  width: 100%;
+  padding: 8px;
+  background: #185fa5;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.wrs-btn:disabled {
+  background: #b5d4f4;
+  cursor: not-allowed;
+}
+
+.wrs-result {
+  margin-top: 10px;
+  border-top: 1px solid #eee;
+  padding-top: 8px;
+}
+
+.wrs-answer {
+  line-height: 1.6;
+  margin: 0 0 8px;
+}
+
+.wrs-claims {
+  padding-left: 18px;
+  margin: 0 0 8px;
+}
+
+.wrs-claims a {
+  color: #185fa5;
+  text-decoration: none;
+}
+
+.wrs-conf {
+  color: #999;
+  font-size: 11px;
+  margin-left: 6px;
+}
+
+.wrs-check {
+  margin-top: 8px;
+  color: #854f0b;
+  font-size: 12px;
+}

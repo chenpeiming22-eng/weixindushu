@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "微信读书·读厚读薄",
+  "version": "0.1.0",
+  "description": "左栏章节架构图（读薄），右栏选中语句深度搜索（读厚）。零构建纯 JS 版。",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://weread.qq.com/*",
+    "http://127.0.0.1:8000/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://weread.qq.com/*"],
+      "js": ["content.js"],
+      "css": ["style.css"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

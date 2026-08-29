@@ -1,0 +1,7 @@
+{
+  "extends": "plasmo/tsconfig",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "moduleResolution": "bundler"
+  }
+}

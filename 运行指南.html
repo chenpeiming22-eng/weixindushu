@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>微信读书插件 · 运行指南 (v0.1)</title>
+<style>
+  :root { --bg:#f7f8fa; --card:#fff; --ink:#1f2329; --sub:#5c6066; --line:#e6e8eb; --acc:#2b6cff; --ok:#1a9d5a; --warn:#d98300; --code:#0f172a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; line-height:1.65; }
+  .wrap { max-width:860px; margin:0 auto; padding:28px 20px 60px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .lead { color:var(--sub); margin:0 0 22px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin:14px 0; }
+  .step { display:flex; align-items:center; gap:10px; margin:0 0 10px; }
+  .num { width:26px; height:26px; flex:none; border-radius:50%; background:var(--acc); color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; font-size:14px; }
+  h2 { font-size:18px; margin:0; }
+  h3 { font-size:15px; margin:14px 0 6px; color:var(--ink); }
+  p,li { color:var(--sub); font-size:14px; }
+  code { background:#eef1f5; color:var(--code); padding:1px 6px; border-radius:5px; font-size:13px; font-family:"SF Mono",Consolas,monospace; }
+  pre { background:#0f172a; color:#e2e8f0; padding:14px 16px; border-radius:10px; overflow:auto; font-size:13px; line-height:1.55; }
+  pre code { background:none; color:inherit; padding:0; }
+  .ok { color:var(--ok); font-weight:600; }
+  .warn { color:var(--warn); font-weight:600; }
+  .box { border-left:3px solid var(--acc); background:#f0f5ff; padding:10px 14px; border-radius:0 8px 8px 0; margin:10px 0; font-size:13px; color:#28405e; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+  th,td { border:1px solid var(--line); padding:8px 10px; text-align:left; color:var(--sub); }
+  th { background:#f5f7fa; color:var(--ink); }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:20px; background:#eef1f5; color:var(--sub); margin-left:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>微信读书插件 · 运行指南</h1>
+  <p class="lead">v0.1 最小闭环（读厚）：划词 → 本地 Agent 多步溯源 → 右栏带引用解释。<br/>本指南给你在本机跑起来的最简路径。</p>
+
+  <div class="box">
+    <b>前提</b>：本机只需 <code>Python 3.10+</code>（跑后端用）。扩展是<b>零构建纯 JS 版</b>，
+    <b>不需要 Node / pnpm / npm</b>。
+    不需要任何 API key 也能演示——默认走 mock 模式，返回结构真实的占位结果。
+  </div>
+
+  <div class="card">
+    <div class="step"><div class="num">1</div><h2>启动后端（先跑这个）</h2></div>
+    <p>后端是浏览器扩展的数据来源，<b>必须先启动</b>。打开终端（PowerShell 或 Git Bash 都行）：</p>
+    <pre><code>cd E:\worktable\weread-plugin-mvp\agent
+pip install -r requirements.txt
+python main.py</code></pre>
+    <p>看到类似 <code>Uvicorn running on http://127.0.0.1:8000</code> 即成功。</p>
+    <h3>验证后端活着</h3>
+    <p>浏览器打开 <code>http://127.0.0.1:8000/health</code>，应显示 <span class="ok">{"ok": true}</span>。</p>
+  </div>
+
+  <div class="card">
+    <div class="step"><div class="num">2</div><h2>加载浏览器扩展（零构建，无需 install/build）</h2></div>
+    <p>新开终端都不用。直接加载现成的 <code>extension-vanilla/</code> 文件夹：</p>
+    <ol>
+      <li>地址栏打开 <code>chrome://extensions</code></li>
+      <li>右上角打开「开发者模式」</li>
+      <li>点「加载已解压的扩展程序」→ 选 <code>E:\worktable\weread-plugin-mvp\extension-vanilla</code> 文件夹（里面直接有 manifest.json）</li>
+    </ol>
+    <p class="warn">不要走 pnpm 路线</p>
+    <p>原 <code>extension/</code> 是 Plasmo 版，需 <code>pnpm install &amp;&amp; pnpm dev</code> 构建；你机器没装 pnpm，直接用零构建的 <code>extension-vanilla/</code> 即可。</p>
+    <p class="warn">提示</p>
+    <p>改完扩展代码后，回 <code>chrome://extensions</code> 点一下该扩展的「刷新」图标即可，不用重新加载。</p>
+  </div>
+
+  <div class="card">
+    <div class="step"><div class="num">3</div><h2>在微信读书里用</h2></div>
+    <ol>
+      <li>打开 <code>https://weread.qq.com</code>，进任意一本书</li>
+      <li>用鼠标选中一段文字</li>
+      <li>右侧会浮出面板，点「深度搜索」</li>
+      <li>稍等片刻，面板展示带引用的解释 + 自评分数</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <div class="step"><div class="num">!</div><h2>接入真实能力（可选）</h2></div>
+    <p>不设也能跑（mock）。想用真模型/真检索，在启动后端前设环境变量：</p>
+    <table>
+      <tr><th>变量</th><th>作用</th><th>不设会怎样</th></tr>
+      <tr><td><code>OPENAI_API_KEY</code></td><td>真实 LLM 生成解释</td><td>走 mock，返回占位文本</td></tr>
+      <tr><td><code>TAVILY_API_KEY</code></td><td>真实网页检索来源</td><td>返回结构真实的占位来源</td></tr>
+      <tr><td><code>OPENAI_BASE_URL</code> / <code>MODEL</code></td><td>自定义兼容端点/模型</td><td>用默认 OpenAI</td></tr>
+    </table>
+    <pre><code>$env:OPENAI_API_KEY="sk-..."      # PowerShell
+$env:TAVILY_API_KEY="tvly-..."    # PowerShell
+python main.py</code></pre>
+  </div>
+
+  <div class="card">
+    <div class="step"><div class="num">?</div><h2>跑不起来？先查这几点</h2></div>
+    <ul>
+      <li><b>面板显示「连接后端失败」</b> → 后端没启动，或没先跑第 1 步。确认 <code>http://127.0.0.1:8000/health</code> 能开。</li>
+      <li><b>端口 8000 被占用</b> → 改 <code>agent/main.py</code> 末尾的 <code>port=8000</code> 为别的（如 8001），同时把 <code>extension/src/content.tsx</code> 第 14 行的 <code>API</code> 地址同步改掉。</li>
+      <li><b>pip 装不上依赖</b> → 确认 Python 版本 ≥ 3.10；或用虚拟环境 <code>python -m venv .venv &amp;&amp; .venv\Scripts\activate</code> 再装。</li>
+      <li><b>pnpm 不是内部命令</b> → 先 <code>npm install -g pnpm</code>；或把命令里的 <code>pnpm</code> 换成 <code>npm run</code>。</li>
+      <li><b>选中文字没反应</b> → 确认扩展已加载、开发者模式已开；刷新微信读书页面。</li>
+    </ul>
+  </div>
+
+  <div class="box">
+    <b>推荐顺序</b>：先在第 1 步用 <code>/health</code> 确认后端活了，再加载扩展。这样能区分是「后端挂了」还是「扩展没接上」。
+  </div>
+</div>
+</body>
+</html>

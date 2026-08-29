@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>微信读书插件 MVP 技术方案</title>
+<style>
+  :root{
+    --bg:#fafafa; --card:#ffffff; --ink:#1a1a1a; --sub:#555; --line:#e2e2e2;
+    --blue:#185FA5; --blue-bg:#e6f1fb; --green:#3B6D11; --amber:#854F0B; --red:#A32D2D;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.7;font-size:15px;}
+  .wrap{max-width:920px;margin:0 auto;padding:32px 24px 64px;}
+  h1{font-size:24px;margin:0 0 4px;}
+  h2{font-size:19px;margin:34px 0 10px;padding-left:10px;border-left:4px solid var(--blue);}
+  h3{font-size:16px;margin:20px 0 6px;color:var(--sub);}
+  p{margin:8px 0;}
+  .lead{color:var(--sub);margin-bottom:24px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:16px 20px;margin:14px 0;}
+  .tag{display:inline-block;background:var(--blue-bg);color:var(--blue);
+    border-radius:6px;padding:2px 10px;font-size:13px;font-weight:600;margin-bottom:8px;}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px;}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;}
+  th{background:#f3f3f3;font-weight:600;}
+  pre{background:#0d1117;color:#e6edf3;border-radius:10px;padding:14px 16px;
+    overflow:auto;font-size:13px;line-height:1.5;}
+  code{font-family:"SF Mono",Consolas,Menlo,monospace;}
+  .inline{background:#eef0f2;padding:1px 6px;border-radius:4px;font-size:13px;}
+  .kpi{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0;}
+  .kpi div{flex:1;min-width:140px;background:var(--card);border:1px solid var(--line);
+    border-radius:10px;padding:12px 14px;}
+  .kpi b{display:block;font-size:20px;color:var(--blue);}
+  .note{background:#fffbe6;border:1px solid #ffe58f;border-radius:10px;padding:12px 16px;margin:14px 0;}
+  ul{margin:8px 0;padding-left:22px;} li{margin:4px 0;}
+  .foot{color:var(--sub);font-size:13px;margin-top:40px;border-top:1px solid var(--line);padding-top:16px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>微信读书插件 MVP 技术方案</h1>
+  <p class="lead">在微信读书网页版（weread.qq.com）上，左栏生成章节架构图（读薄），右栏选中语句深度搜索（读厚）。<br>
+  形态：<b>Chrome/Edge 浏览器扩展（入口）+ 独立的「溯源搜索 Agent」后端（内核）</b>。<br>
+  铁律：内核可独立运行、可评估、可迁移；插件只是入口，不是护城河。</p>
+
+  <div class="card">
+    <span class="tag">一句话结论</span>
+    <p style="margin:6px 0 0">MVP 先做<b>右栏「读厚」</b>（划词 → 多步溯源 Agent → 带引用解释），验证需求与技术；后做<b>左栏「读薄」</b>（章节架构图）。整套方案的核心价值不在两个面板，而在背后那套<b>可独立运行、可量化评估、强制溯源的多步 Agent 工作流</b>——正好是你求职要展示的「垂直 + 可评估 + 带溯源」。</p>
+  </div>
+
+  <h2>1. 总体架构</h2>
+  <p>三层分离，内核与入口解耦：</p>
+  <pre><code>┌─────────────────────────────────────────────┐
+│  浏览器扩展（入口层）                          │
+│  - content script 注入左右双栏（Shadow DOM）  │
+│  - 划词监听 → 提取选区 + 章节上下文           │
+│  - 微信读书 DOM 抽取（目录/正文/划线）         │
+└───────────────┬─────────────────────────────┘
+                │ HTTPS (用户 API Key)
+┌───────────────▼─────────────────────────────┐
+│  服务层：溯源搜索 Agent（内核，可独立部署）     │
+│  解析 → 检索 → 聚合 → 生成 → 自评             │
+│  输出：结构化 JSON（claim + source + conf）     │
+└───────────────┬─────────────────────────────┘
+                │
+┌───────────────▼─────────────────────────────┐
+│  数据层                                        │
+│  - 外部检索：网页搜索 / 学术库 / 知识库         │
+│  - 内部语料：同书其他章节互查、用户笔记         │
+│  - 评估集：benchmark（书 × 划词样本）          │
+└─────────────────────────────────────────────┘</code></pre>
+  <p class="lead">内核不依赖微信读书，可整体迁移到 Obsidian 插件、独立 Web App、或其他阅读器。</p>
+
+  <h2>2. MVP 范围（分阶段，避免一次铺太大）</h2>
+  <table>
+    <tr><th>版本</th><th>范围</th><th>验证目标</th></tr>
+    <tr><td>v0.1 读厚</td><td>划词 → 调用 Agent → 右栏流式展示带溯源解释</td><td>需求成立、技术闭环、Agent 工作流可用</td></tr>
+    <tr><td>v0.2 读薄</td><td>章节架构图（基于用户划线/笔记生成，轻量档）</td><td>读薄可视化可行、成本可控</td></tr>
+    <tr><td>v0.3 闭环</td><td>一键导出到个人知识库（Obsidian Markdown）</td><td>沉淀价值、差异化壁垒</td></tr>
+  </table>
+  <div class="note">建议：先交付 v0.1 拿真实用户反馈，再投 v0.2。</div>
+
+  <h2>3. 浏览器扩展设计</h2>
+  <ul>
+    <li><b>框架：</b>TypeScript + Vite + <span class="inline">Plasmo</span>（Manifest V3 脚手架，省样板）。</li>
+    <li><b>注入方式：</b>用 <b>Shadow DOM</b> 包裹双栏，隔离微信读书全局样式，避免被污染。</li>
+    <li><b>布局：</b>阅读区右侧固定结果面板（读厚）；左侧可折叠架构图面板（读薄，v0.2 起）。</li>
+    <li><b>划词监听：</b><span class="inline">mouseup</span> 取 <span class="inline">getSelection()</span>，提取选区文本 + 当前章节前后 N 段上下文。</li>
+    <li><b>通信：</b>扩展 → 自建后端 API（请求带用户 Key，Key 存 <span class="inline">chrome.storage</span>）。</li>
+    <li><b>难点：</b>微信读书是 React SPA，路由切换时用 <span class="inline">MutationObserver</span> 重新挂载面板与 DOM 抽取绑定。</li>
+  </ul>
+
+  <h2>4. 微信读书数据抽取策略</h2>
+  <p><b>优先 DOM 抽取</b>（稳，不依赖内部 API 变动）：</p>
+  <table>
+    <tr><th>数据</th><th>抽取方式</th></tr>
+    <tr><td>章节目录</td><td>目录面板 DOM（<span class="inline">.readerCatalog</span> 类或章节标题节点）</td></tr>
+    <tr><td>正文</td><td>阅读区 <span class="inline">.readerChapterContent</span> 类文本节点</td></tr>
+    <tr><td>用户划线</td><td>高亮 span（带特殊 class）</td></tr>
+    <tr><td>用户笔记</td><td>笔记浮层 / 想法节点</td></tr>
+  </table>
+  <p class="lead">备选增强：抓包得到的非官方 API（章节内容、笔记列表接口），作为 DOM 抽取的补充。MVP 阶段不依赖它。</p>
+
+  <h2>5. 深度搜索 Agent（核心，多步溯源）</h2>
+  <p>每步<b>可观测、可评估</b>。工作流：</p>
+  <ol>
+    <li><b>解析：</b>把选中句拆成关键概念 / 实体 / 论点。</li>
+    <li><b>检索：</b>并行多源——网页搜索（Tavily / SerpAPI）、结构化知识库（可选）、同书其他章节互查（上下文增强）。</li>
+    <li><b>聚合：</b>去重、按可信度与相关性排序。</li>
+    <li><b>生成：</b>基于检索结果写解释，<b>每条论点必须挂引用</b>（URL / 书名 + 页码）。</li>
+    <li><b>自评：</b>LLM-judge 检查三件事——是否每句有源、源是否有效、是否答所问。不达标则回退重检索。</li>
+  </ol>
+  <p><b>溯源强制：</b>输出结构化 JSON，例如：</p>
+  <pre><code>{
+  "answer": "指称 'X' 在本书语境下指……",
+  "claims": [
+    {"claim": "论点1", "source": "https://...", "confidence": 0.82},
+    {"claim": "论点2", "source": "《书名》P.123", "confidence": 0.70}
+  ],
+  "self_check": {"grounded": true, "relevant": true, "score": 4.3}
+}</code></pre>
+  <p class="lead">模型可插拔（MVP 用 Claude / GPT，后续可换国产模型降成本）。</p>
+
+  <h2>6. 章节架构图（读薄）</h2>
+  <p>两档数据源，MVP 优先轻量档：</p>
+  <ul>
+    <li><b>轻量档（v0.2 首选）：</b>基于用户已有<b>划线 + 笔记</b>，LLM 抽成「论点—论据」树 → markmap 渲染。稳、不依赖全本正文、贴合真实阅读轨迹。</li>
+    <li><b>完整档（后续）：</b>抓全本正文 → LLM 抽章节骨架 → 架构图。成本高，作为增强。</li>
+  </ul>
+  <p><b>渲染：</b><span class="inline">markmap-lib</span>（Markdown → 思维导图），左栏嵌入。</p>
+
+  <h2>7. 可评估体系（契合「可评估 + 带溯源」，简历卖点）</h2>
+  <p>离线评估集：选 <b>50 本代表性书 × 每本 2 条划词 = 100 条样本</b>，做成 benchmark。</p>
+  <table>
+    <tr><th>指标</th><th>定义</th><th>测法</th></tr>
+    <tr><td>溯源准确率</td><td>引用 URL 有效且确实支撑论点</td><td>自动校验 URL 可达 + 人工抽检</td></tr>
+    <tr><td>回答相关性</td><td>是否答所问</td><td>LLM-judge 打分 1–5</td></tr>
+    <tr><td>来源多样性</td><td>平均引用源数</td><td>自动统计</td></tr>
+    <tr><td>幻觉率</td><td>无源支撑的断言占比</td><td>自检 + 人工</td></tr>
+    <tr><td>延迟 P95</td><td>端到端响应</td><td>埋点</td></tr>
+  </table>
+  <div class="note">每次迭代跑 benchmark，数字前后对比——这就是「可评估」的硬证据。</div>
+
+  <h2>8. 技术选型与目录结构</h2>
+  <p><b>选型：</b></p>
+  <ul>
+    <li>扩展：TypeScript + Vite + Plasmo；React + Tailwind（Shadow DOM 内）</li>
+    <li>后端：Python <b>FastAPI</b>（Agent 编排）+ LLM SDK</li>
+    <li>检索：Tavily / SerpAPI（网页）+ 可选向量库</li>
+    <li>图渲染：markmap-lib</li>
+    <li>评估：pytest + LLM-judge 脚本</li>
+  </ul>
+  <p><b>目录（建议）：</b></p>
+  <pre><code>weread-plugin/
+├─ extension/   # Plasmo 扩展：content script、双栏 UI、DOM 抽取
+├─ agent/       # FastAPI 服务：解析/检索/聚合/生成/自评
+│  ├─ workflow.py   # 多步 Agent 编排
+│  ├─ retrieve.py   # 多源检索
+│  └─ eval/         # benchmark + LLM-judge
+├─ benchmark/   # 评估集（书 × 划词样本）
+└─ docs/        # 本方案及后续设计文档</code></pre>
+
+  <h2>9. 路线图（4–6 周）</h2>
+  <div class="kpi">
+    <div><b>W1–2</b>扩展骨架 + DOM 抽取 + 划词面板</div>
+    <div><b>W3–4</b>Agent 内核 + 后端联调，跑通 v0.1</div>
+    <div><b>W5</b>左栏架构图（轻量档）</div>
+    <div><b>W6</b>评估集 + benchmark + 打磨</div>
+  </div>
+
+  <h2>10. 风险与对策</h2>
+  <table>
+    <tr><th>风险</th><th>对策</th></tr>
+    <tr><td>微信读书改网页结构/接口</td><td>DOM 抽取 + 监控告警；内核独立，可迁 Obsidian</td></tr>
+    <tr><td>腾讯原生做读薄+读厚</td><td>差异化押「跨书知识连接 / 导出个人知识库 / 垂直领域深度」</td></tr>
+    <tr><td>检索质量不稳定</td><td>多源 + 自评回退 + benchmark 持续压</td></tr>
+    <tr><td>成本</td><td>模型可插拔，MVP 限量，后续换国产/缓存</td></tr>
+  </table>
+
+  <h2>11. 下一步建议</h2>
+  <div class="card">
+    <p style="margin:0">方案到此可落地。要不要我<b>直接搭脚手架</b>——Plasmo 扩展工程 + FastAPI Agent 骨架，先跑通「划词 → 带溯源解释」的最小闭环？这一步约 <b>1–2 天</b>能出可演示版本，是验证想法最快的路径。</p>
+  </div>
+
+  <div class="foot">产物路径：E:\worktable\weread-plugin-mvp\MVP技术方案.html ｜ 关联文档：MVP技术方案.md</div>
+
+</div>
+</body>
+</html>
